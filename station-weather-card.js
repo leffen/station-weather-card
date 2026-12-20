@@ -4,7 +4,7 @@
 // 24 hours and long-term history from the recorder.
 // https://github.com/leffen/station-weather-card · MIT licence
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 // ── Translations ────────────────────────────────────────────────────────────
 
@@ -309,7 +309,9 @@ function renderChart(el, { series, unit, height = 180, t0, t1, tickFmt, yMin, yZ
       const top = s.pts.map((p) => `${x(p[0])},${y(p[2])}`), bot = s.pts.slice().reverse().map((p) => `${x(p[0])},${y(p[1])}`);
       if (s.pts.length) marks += `<polygon points="${top.concat(bot).join(" ")}" fill="${s.color}" fill-opacity=".16"/>`;
     } else if (s.type === "bar") {
-      const bw = Math.max(3, ((W - L - R) / Math.max(s.pts.length, 1)) * 0.55);
+      // Width from the time each bar covers, so a lone bar stays a bar.
+      const slot = s.slotMs ? ((W - L - R) * s.slotMs) / (t1 - t0) : (W - L - R) / Math.max(s.pts.length, 1);
+      const bw = Math.max(3, Math.min(slot * 0.6, 36));
       s.pts.forEach((p) => {
         if (!p[1]) return;
         const h = Math.max(y(lo) - y(p[1]), 2), bx = x(p[0]) - bw / 2, by = y(p[1]), r = Math.min(4, bw / 2, h);
@@ -696,7 +698,7 @@ class StationWeatherCard extends Base {
       const rain = g(e.rainDay);
       this.$("lg-hr").innerHTML = `<span><i style="background:var(--s1);height:10px"></i>${period === "week" ? t.rainPerWeek : t.rainPerDay}</span>`;
       renderChart(this.$("h-rain"), { t0, t1, fmt, noData, unit: this.u("rainDay", "mm"), yZero: true, yMin: 0, tickFmt: tf, series: [
-        { key: "rn", name: t.rain, type: "bar", color: "var(--s1)", pts: rain.map((x) => [x.t, Math.max(x.change ?? 0, 0)]) },
+        { key: "rn", name: t.rain, type: "bar", slotMs: period === "week" ? 7 * 86400e3 : 86400e3, color: "var(--s1)", pts: rain.map((x) => [x.t, Math.max(x.change ?? 0, 0)]) },
       ] });
     }
   }
