@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>station-weather-card demo</title>
+<!-- Local demo with made-up data. Serve the repository root (for example
+     `npx serve .`) and open /demo/. Add ?lang=nb or ?dark=1 to the URL. -->
+<style>
+  :root {
+    --primary-text-color: #1c1f24; --secondary-text-color: #6b7380; --card-background-color: #fff;
+    --divider-color: #e6e8ec; --bg: #f3f4f6;
+  }
+  :root.dark {
+    --primary-text-color: #e8eaed; --secondary-text-color: #9aa1ab; --card-background-color: #1d2127;
+    --divider-color: #2c323a; --bg: #111418;
+  }
+  body { margin: 0; background: var(--bg); font-family: system-ui, sans-serif; }
+  ha-icon { display: inline-flex; width: var(--mdc-icon-size, 24px); height: var(--mdc-icon-size, 24px); }
+  ha-icon svg { width: 100%; height: 100%; fill: currentColor; }
+</style>
+<script type="importmap">{ "imports": { "@mdi/js": "../node_modules/@mdi/js/mdi.js" } }</script>
+</head>
+<body>
+<script type="module">
+import * as mdi from "@mdi/js";
+import "../station-weather-card.js";
+
+const q = new URLSearchParams(location.search);
+const dark = q.get("dark") === "1";
+if (dark) document.documentElement.classList.add("dark");
+
+// Stand-in for Home Assistant's ha-icon, drawing Material Design Icons paths.
+customElements.define("ha-icon", class extends HTMLElement {
+  static observedAttributes = ["icon"];
+  attributeChangedCallback() {
+    const name = "mdi" + (this.getAttribute("icon") || "").replace("mdi:", "").split("-").map((s) => s[0].toUpperCase() + s.slice(1)).join("");
+    this.innerHTML = mdi[name] ? `<svg viewBox="0 0 24 24" style="width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);fill:currentColor;display:block"><path d="${mdi[name]}"/></svg>` : "";
+  }
+});
+
+// Made-up, deterministic data.
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const H = 3600e3, now = Date.now(), DAY = 24 * H;
+const tempAt = (t) => 8 + 4 * Math.sin(((new Date(t).getHours() - 9) / 24) * 2 * Math.PI) + Math.sin(t / (3 * DAY)) * 2;
+const windAt = (t) => 6 + 3 * Math.sin(t / (9 * H)) + rnd();
+const series = (fn, step = 5 * 60e3) => { const a = []; for (let t = now - DAY; t <= now; t += step) a.push({ s: String(fn(t).toFixed(2)), lu: t / 1000 }); return a; };
+
+const st = (state, unit, extra = {}) => ({ state: String(state), last_updated: new Date(now - 2 * 60e3).toISOString(), attributes: { unit_of_measurement: unit, ...extra } });
+const rise = new Date(); rise.setDate(rise.getDate() + 1); rise.setHours(7, 41, 0, 0);
+const set = new Date(); set.setHours(17, 12, 0, 0); if (set < new Date()) set.setDate(set.getDate() + 1);
+const states = {
+  "weather.home": { state: "partlycloudy", attributes: { friendly_name: "Home", temperature: 9.1, temperature_unit: "°C", precipitation_unit: "mm", wind_speed_unit: "m/s" } },
+  "sun.sun": { state: "above_horizon", attributes: { next_rising: rise.toISOString(), next_setting: set.toISOString() } },
+  "sensor.station_temperature": st(tempAt(now).toFixed(1), "°C"),
+  "sensor.station_feels_like": st((tempAt(now) - 2.4).toFixed(1), "°C"),
+  "sensor.station_dew_point": st(4.2, "°C"),
+  "sensor.station_humidity": st(78, "%"),
+  "sensor.station_pressure": st(1012.6, "hPa"),
+  "sensor.station_wind_speed": st(windAt(now).toFixed(1), "m/s"),
+  "sensor.station_wind_gust": st((windAt(now) + 4.3).toFixed(1), "m/s"),
+  "sensor.station_wind_bearing": st(228, "°"),
+  "sensor.station_rain_today": st(2.4, "mm"),
+  "sensor.station_rain_month": st(61.8, "mm"),
+  "binary_sensor.station_raining": { state: "off", attributes: {} },
+  "sensor.station_uv_index": st(1, "UV index"),
+  "sensor.station_illuminance": st(18400, "lx"),
+};
+
+const hourly = Array.from({ length: 25 }, (_, i) => {
+  const t = now + i * H;
+  return { datetime: new Date(t).toISOString(), condition: ["partlycloudy", "cloudy", "rainy", "partlycloudy", "sunny"][Math.floor(i / 5) % 5], temperature: tempAt(t), precipitation: i % 7 > 4 ? +(rnd() * 1.5).toFixed(1) : 0, wind_speed: windAt(t), wind_bearing: 200 + i * 3 };
+});
+const daily = Array.from({ length: 8 }, (_, i) => {
+  const t = now + i * DAY;
+  return { datetime: new Date(t).toISOString(), condition: ["partlycloudy", "rainy", "cloudy", "sunny", "rainy", "snowy-rainy", "cloudy", "sunny"][i], temperature: 11 - i * 0.8 + rnd() * 2, templow: 4 - i * 0.9 + rnd(), precipitation: [0, 6.2, 1.1, 0, 9.4, 3.3, 0.4, 0][i], wind_speed: 5 + rnd() * 6 };
+});
+
+function stats(ids, start, period) {
+  const step = period === "week" ? 7 * DAY : DAY, out = {};
+  for (const id of ids) {
+    const rows = [];
+    for (let t = new Date(start).getTime(); t < now; t += step) {
+      const season = 6 + 9 * Math.sin(((new Date(t).getMonth() - 3) / 12) * 2 * Math.PI);
+      const base = id.includes("temp") ? 7 + (season - 6) * 0.3 : id.includes("gust") ? 11 : 6;
+      const mean = base + (rnd() - 0.5) * 4;
+      rows.push({ start: t, mean, min: mean - 3 - rnd() * 2, max: mean + 3 + rnd() * 3, change: id.includes("rain") ? [0, 6.2, 1.1, 0, 3.4, 8.1, 0.4, 2.2][rows.length % 8] * (step / DAY) : null });
+    }
+    out[id] = rows;
+  }
+  return out;
+}
+
+const hass = {
+  states,
+  language: q.get("lang") || "en",
+  locale: { language: q.get("lang") || "en" },
+  themes: { darkMode: dark },
+  connection: {
+    subscribeMessage: (cb, msg) => { setTimeout(() => cb({ forecast: msg.forecast_type === "hourly" ? hourly : daily }), 50); return Promise.resolve(() => {}); },
+  },
+  callWS: async (msg) => {
+    if (msg.type === "history/history_during_period") {
+      const fns = {
+        "sensor.station_temperature": tempAt, "sensor.station_dew_point": (t) => tempAt(t) - 4,
+        "sensor.station_wind_speed": windAt, "sensor.station_wind_gust": (t) => windAt(t) + 3 + rnd() * 3,
+        "sensor.station_pressure": (t) => 1009 + 4 * Math.sin(t / (11 * H)),
+      };
+      return Object.fromEntries(msg.entity_ids.map((id) => [id, series(fns[id] || (() => 0))]));
+    }
+    if (msg.type === "recorder/statistics_during_period") return stats(msg.statistic_ids, msg.start_time, msg.period);
+    return {};
+  },
+};
+
+const card = document.createElement("station-weather-card");
+card.setConfig({
+  weather: "weather.home",
+  title: q.get("title") ?? "Demo station",
+  footer: "Made-up data for the demo.",
+  entities: {
+    temperature: "sensor.station_temperature", feels_like: "sensor.station_feels_like", dew_point: "sensor.station_dew_point",
+    humidity: "sensor.station_humidity", pressure: "sensor.station_pressure", wind_speed: "sensor.station_wind_speed",
+    wind_gust: "sensor.station_wind_gust", wind_bearing: "sensor.station_wind_bearing", rain_today: "sensor.station_rain_today",
+    rain_month: "sensor.station_rain_month", raining: "binary_sensor.station_raining", uv_index: "sensor.station_uv_index",
+    illuminance: "sensor.station_illuminance",
+  },
+});
+document.body.append(card);
+card.hass = hass;
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "station-weather-card",
+  "version": "0.1.0",
+  "description": "A weather dashboard card for Home Assistant: your own station next to the forecast, with history.",
+  "type": "module",
+  "main": "station-weather-card.js",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "home-assistant",
+    "lovelace",
+    "weather",
+    "weather-station",
+    "custom-card"
+  ],
+  "devDependencies": {
+    "@mdi/js": "^7.4.47"
+  }
+}
