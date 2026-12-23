@@ -12,8 +12,8 @@ for them appear.
 
 - Current conditions, with feels-like, today's low and high, wind on the Beaufort scale and the
   direction it comes from
-- Tiles for wind (with a compass), humidity and dew point, pressure with its 3-hour trend, rain today
-  and this month, UV and light
+- Tiles for wind (with a compass, the current gust on the Beaufort scale and today's strongest gust),
+  humidity and dew point, pressure with its 3-hour trend, rain today and this month, UV and light
 - Hourly forecast for the next 24 hours and daily forecast for 8 days, with a temperature range bar
 - Charts for the last 24 hours (temperature, wind, pressure) with a hover tooltip
 - History for 7 days, 30 days or a year (temperature range, wind and gusts, rain per day or week)

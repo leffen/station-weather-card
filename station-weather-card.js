@@ -4,7 +4,7 @@
 // 24 hours and long-term history from the recorder.
 // https://github.com/leffen/station-weather-card · MIT licence
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.1.2";
 
 // ── Translations ────────────────────────────────────────────────────────────
 
@@ -19,7 +19,7 @@ const STRINGS = {
     beaufort: ["Calm", "Light air", "Light breeze", "Gentle breeze", "Moderate breeze", "Fresh breeze", "Strong breeze",
       "Near gale", "Gale", "Strong gale", "Storm", "Violent storm", "Hurricane"],
     compass: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
-    feels: "Feels like", today: "Today", from: "from", measured: "Measured", now: "Now",
+    feels: "Feels like", today: "Today", strongestToday: "Strongest today", from: "from", measured: "Measured", now: "Now",
     nextHours: "Next hours", nextDays: "Next days", last24: "Last 24 hours", hoverHint: "station, hover for values",
     history: "History", d7: "7 days", d30: "30 days", year: "Year",
     wind: "Wind", gust: "Gust", gusts: "Gusts", humidity: "Humidity", dew: "Dew point", pressure: "Pressure",
@@ -39,7 +39,7 @@ const STRINGS = {
     beaufort: ["Stille", "Flau vind", "Svak vind", "Lett bris", "Laber bris", "Frisk bris", "Liten kuling",
       "Stiv kuling", "Sterk kuling", "Liten storm", "Full storm", "Sterk storm", "Orkan"],
     compass: ["N", "NØ", "Ø", "SØ", "S", "SV", "V", "NV"],
-    feels: "Føles som", today: "I dag", from: "fra", measured: "Målt", now: "Nå",
+    feels: "Føles som", today: "I dag", strongestToday: "Sterkeste i dag", from: "fra", measured: "Målt", now: "Nå",
     nextHours: "Neste timer", nextDays: "Neste dager", last24: "Siste døgn", hoverHint: "værstasjonen, hold over grafen for verdier",
     history: "Historikk", d7: "7 dager", d30: "30 dager", year: "År",
     wind: "Vind", gust: "Kast", gusts: "Kast", humidity: "Luftfuktighet", dew: "Duggpunkt", pressure: "Lufttrykk",
@@ -195,6 +195,8 @@ const CSS = `
 .tile .note { font-size: 13px; color: var(--muted); margin-top: auto; padding-top: 6px; }
 .tile.wind { grid-column: span 2; flex-direction: row; gap: 16px; align-items: center; }
 .tile.wind .info { flex: 1; display: flex; flex-direction: column; height: 100%; }
+.tile.wind .gust { font-size: 15px; margin-top: 4px; }
+.tile.wind .gust b { font-size: 20px; font-weight: 500; }
 .compass { width: 112px; height: 112px; flex: none; }
 
 .card { background: var(--card-background-color); border-radius: 20px; padding: 20px 22px; margin-top: 16px; border: 1px solid var(--divider-color); box-shadow: var(--ha-card-box-shadow, 0 1px 2px rgba(0,0,0,.06)); }
@@ -495,7 +497,7 @@ class StationWeatherCard extends Base {
         <div class="place">${title ? `<ha-icon icon="mdi:map-marker" style="--mdc-icon-size:16px"></ha-icon><span id="title"></span>` : ""}</div>
         <div class="temp">${fmt(temp)}<sup>${tUnit}</sup></div>
         <div class="cond">${cTxt}</div>
-        <div class="sub">${feels != null ? `<span>${t.feels} ${fmt(feels)}°</span>` : ""}${mm ? `<span>${t.today} ${fmt(mm[0])}° / ${fmt(mm[1])}°</span>` : ""}${wt.name ? `<span>${wt.name}${wt.from ? ` ${t.from} ${wt.from}` : ""}</span>` : ""}</div>
+        <div class="sub">${feels != null ? `<span>${t.feels} ${fmt(feels)}°</span>` : ""}${mm ? `<span>${t.today} ${fmt(mm[0])}° / ${fmt(mm[1])}°</span>` : ""}${wt.name ? `<span>${wt.name}${wt.from ? ` ${t.from} ${wt.from}` : ""}${this.n("gust") != null ? `, ${t.gust.toLowerCase()} ${fmt(this.n("gust"))} ${this.u("gust", "m/s")}` : ""}</span>` : ""}</div>
       </div>
       <div class="right">
         <ha-icon class="big-icon" icon="${cIcon}"></ha-icon>
@@ -508,11 +510,14 @@ class StationWeatherCard extends Base {
     let tiles = "";
     if (c.e.wind) {
       const wu = this.u("wind", "m/s"), dir = this.n("dir");
-      const gust = this.n("gust");
-      const bits = [gust != null ? `${t.gust} ${fmt(gust)} ${this.u("gust", wu)}` : null, wt.from ? `${t.from} ${wt.from} (${fmt(dir, 0)}°)` : null].filter(Boolean);
+      const gust = this.n("gust"), gu = this.u("gust", wu);
+      const gb = gust != null ? beaufort(toMetresPerSecond(gust, gu)) : null;
+      const mg = this._todayMaxGust;
+      const bits = [mg != null ? `${t.strongestToday} ${fmt(mg)} ${gu}` : null, wt.from ? `${t.from} ${wt.from} (${fmt(dir, 0)}°)` : null].filter(Boolean);
       tiles += `<div class="tile wind">${compassSvg(dir, fmt(this.n("wind")), wu, t.compass)}
         <div class="info"><div class="lbl"><ha-icon icon="mdi:weather-windy"></ha-icon>${t.wind}</div>
           <div class="val">${wt.name || "-"}</div>
+          ${gust != null ? `<div class="gust">${t.gust} <b>${fmt(gust)}</b> ${gu}${gb != null ? ` · ${t.beaufort[gb].toLowerCase()}` : ""}</div>` : ""}
           <div class="note">${bits.join(" · ")}</div></div></div>`;
     }
     if (c.e.hum) tiles += tile("mdi:water-percent", t.humidity, fmt(this.n("hum"), 0), "%", c.e.dew ? `${t.dew} ${fmt(this.n("dew"))}°` : "");
@@ -604,6 +609,8 @@ class StationWeatherCard extends Base {
       const mid = new Date(); mid.setHours(0, 0, 0, 0);
       const today = tp.filter((p) => p[0] >= mid.getTime()).map((p) => p[1]);
       this._todayMinMax = today.length ? [Math.min(...today), Math.max(...today)] : null;
+      const gp = (out[e.gust] || []).filter((p) => p[0] >= mid.getTime()).map((p) => p[1]);
+      this._todayMaxGust = gp.length ? Math.max(...gp) : null;
       const pp = out[e.pres] || [];
       if (pp.length > 1) {
         const ref = pp.filter((p) => p[0] <= now - 3 * 3600e3).pop() || pp[0];

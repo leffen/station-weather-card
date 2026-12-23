@@ -1,6 +1,6 @@
 {
   "name": "station-weather-card",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A weather dashboard card for Home Assistant: your own station next to the forecast, with history.",
   "type": "module",
   "main": "station-weather-card.js",
